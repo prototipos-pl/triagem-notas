@@ -9,15 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2315302a'/%3E%3Crect x='4' y='4' width='8' height='2' fill='%23c4512b'/%3E%3Crect x='4' y='7' width='8' height='2' fill='%23c98d12'/%3E%3Crect x='4' y='10' width='8' height='2' fill='%233b8259'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <header class="topo">
   <div class="topo-in">
-    <div class="marca">
-      <svg viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="4" fill="#24433b"/><rect x="4" y="6" width="14" height="10" rx="1.5" fill="none" stroke="#e9efe9" stroke-width="1.6"/><path d="m4.5 7 6.5 5 6.5-5" fill="none" stroke="#e9efe9" stroke-width="1.6"/></svg>
-      notas@empresa.exemplo
-    </div>
+    <div class="marca"><span class="marca-ic" data-ic="envelope"></span>notas@empresa.exemplo</div>
     <span class="selo">Simulação de e-mail</span>
     <nav class="nav" aria-label="Principal">
       <a href="index.html" target="painel">Painel</a>
@@ -40,14 +37,15 @@
 <script src="dados.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
+document.querySelectorAll("[data-ic]").forEach((el) => { el.innerHTML = ICONE[el.dataset.ic]; });
 const PASTAS = [
-  { k: "todas", nome: "Caixa de entrada", ic: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9.5V13h12V9.5M2 9.5 4 3h8l2 6.5M2 9.5h3.5l1 1.5h3l1-1.5H14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>' },
+  { k: "todas", nome: "Caixa de entrada", ic: ICONE.caixa },
   { k: "revisar", nome: "Revisar" },
   { k: "manual", nome: "Pagamento manual" },
   { k: "debito", nome: "Débito automático" },
   { k: "feito", nome: "Concluídas" },
 ];
-const grupo = (s) => (s === "paga" || s === "debito_ok") ? "feito" : s;
+const grupo = (s) => (s === "paga" || s === "debito_ok" || s === "descartada") ? "feito" : s;
 let pasta = "todas";
 let aberto = location.hash.slice(1) || null;
 
@@ -57,14 +55,14 @@ function itens() {
 }
 
 function corpo(i) {
-  const venc = i.alerta && i.alerta.startsWith("Boleto escaneado")
+  const venc = i.tipo === "boleto"
     ? "<p>O vencimento está no boleto anexo.</p>"
     : `<p>Vencimento: <b>${dia(i.vence).toLocaleDateString("pt-BR")}</b></p>`;
   const forma = i.lista === "debito"
     ? "<p>Este valor será debitado na conta cadastrada na data de vencimento. Não é necessário pagar o boleto.</p>"
     : "<p>O boleto segue anexo. Pagamentos após o vencimento têm multa de 2% e juros de 1% ao mês.</p>";
   return `<p>Prezados,</p>
-    <p>Segue a nota fiscal de serviço nº ${i.nf}, referente a: ${i.servico.toLowerCase()}.</p>
+    <p>Segue a nota fiscal de serviço nº ${i.nf}, referente a: ${i.servico[0].toLowerCase() + i.servico.slice(1)}.</p>
     <p>Valor: <b>${brl(i.valor)}</b></p>${venc}${forma}
     <p>Qualquer dúvida, estamos à disposição.</p>
     <p>Atenciosamente,<br>Departamento financeiro<br>${i.fornecedor}</p>`;
@@ -92,7 +90,7 @@ function render() {
     <h2>NF ${i.nf}: ${i.servico}</h2>
     <div class="cab"><span>De: <b>${i.fornecedor}</b> &lt;${remetente(i)}&gt;</span><span>Para: notas@empresa.exemplo</span><span>Recebido em ${dia(i.chegou).toLocaleDateString("pt-BR")}</span></div>
     <div class="corpo">${corpo(i)}
-      <span class="anexo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2h7l4 4v12H5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 2v4h4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>${i.alerta && i.alerta.startsWith("Boleto") ? "boleto_digitalizado.jpg" : `NF_${i.nf}.pdf`} · anexo fictício</span>
+      <span class="anexo">${i.tipo === "boleto" ? ICONE.imagem : ICONE.pdf}${i.tipo === "boleto" ? "boleto_digitalizado.jpg" : `NF_${i.nf}.pdf`} · anexo fictício</span>
     </div>
     <div class="no-painel st-${i.situacao}"><p>No painel: <span class="sit">${ICONE[i.situacao]}${SITUACAO[i.situacao].rotulo}</span><br><span style="color:var(--muted);font-size:13px">${i.motivo}</span></p><a class="btn" href="index.html" target="painel">Decidir no painel</a></div>`
     : `<p style="color:var(--muted);margin-top:40px">Selecione um e-mail para ler.</p>`;
