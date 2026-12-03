@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Triagem de notas · protótipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <div class="marca"><span class="marca-ic" data-ic="marca"></span>Triagem de notas</div>
+    <span class="selo">Protótipo</span>
+    <nav class="nav" aria-label="Principal">
+      <a href="index.html" aria-current="page">Painel</a>
+      <a href="caixa.html" target="caixa">Caixa de e-mail</a>
+      <button type="button" id="abrir-guia">Como funciona</button>
+      <button type="button" id="reiniciar">Recomeçar demonstração</button>
+    </nav>
+  </div>
+</header>
+<div class="aviso-proto"><div><strong>Dados fictícios.</strong> Fornecedores, valores e e-mails são inventados. Nada aqui está ligado a um e-mail ou banco de verdade.</div></div>
+
+<main>
+  <h1>Notas a pagar</h1>
+  <p class="sub" id="sub"></p>
+
+  <section class="guia" id="guia" hidden aria-labelledby="guia-t">
+    <h2 id="guia-t">Como ler este painel</h2>
+    <ol>
+      <li class="st-revisar"><span class="g-ic" data-ic="revisar"></span><div><b>Revisar</b><p>Algo fugiu do normal: fornecedor novo, valor alto, cobrança que parece repetida. A linha diz o motivo e os botões resolvem.</p></div></li>
+      <li class="st-manual"><span class="g-ic" data-ic="manual"></span><div><b>Pagar manualmente</b><p>O contrato está na lista de pagamento manual. Alguém da equipe paga e marca como paga.</p></div></li>
+      <li class="st-debito"><span class="g-ic" data-ic="debito"></span><div><b>Conferir débito</b><p>O contrato está na lista de débito automático, mas isso não garante que o banco pagou. Confira no extrato e só então dê baixa.</p></div></li>
+    </ol>
+    <div class="extra" id="guia-extra" hidden>
+      <p><strong>De onde vem a cor.</strong> A equipe mantém duas listas de contratos: pagamento manual e débito automático. O sistema lê fornecedor, contrato, valor e vencimento de cada nota e procura o contrato nas listas. Se não achar, se o valor fugir do normal ou se a nota parecer repetida, ela vai para Revisar.</p>
+      <p><strong>Por que o débito também se confere.</strong> A lista diz como o contrato costuma ser pago, não se o pagamento deste mês saiu. Cartão vencido, conta trocada ou falta de saldo fazem o débito falhar e a lista continua igual. Por isso toda nota de débito começa em aberto.</p>
+      <p><strong>Se o débito não saiu.</strong> Use "Não saiu no extrato". A nota passa para pagamento manual e o contrato entra em revisão: as próximas notas dele chegam em Revisar até alguém atualizar a lista.</p>
+      <p><strong>Cobrança repetida.</strong> Se chega uma nota com o mesmo número e valor de outra, ela vai para Revisar. "É cobrança repetida" tira a nota dos totais e a guarda em Concluídas como descartada, com o motivo. Dá para reabrir.</p>
+      <p><strong>Onde ficam os dados.</strong> A proposta é rodar dentro da conta de e-mail da empresa, lendo só a caixa que recebe as notas. Nada vai para servidor de fora e o sistema não tem acesso ao banco. Neste protótipo, suas decisões ficam guardadas só neste navegador.</p>
+      <p><strong>O que o sistema não sabe.</strong> Ele não vê o banco. Um estorno depois da baixa só aparece aqui se alguém desfizer a baixa. Os totais são somas das notas lidas e não substituem a conciliação da contabilidade.</p>
+    </div>
+    <div class="guia-rodape">
+      <button type="button" class="btn btn-forte" id="fechar-guia">Entendi</button>
+      <button type="button" class="btn-texto" id="mais-guia">Ver detalhes e limites</button>
+    </div>
+  </section>
+
+  <div class="resumo" id="resumo" role="group" aria-label="Filtrar por situação"></div>
+  <p class="nota-contabil">Valores lidos das notas. Use para organizar os pagamentos, não para lançamentos contábeis.</p>
+
+  <section class="regua-bloco" aria-labelledby="regua-t">
+    <div class="regua-titulo"><h2 id="regua-t">Vencimentos</h2><span id="regua-leg"></span></div>
+    <div class="regua" id="regua"></div>
+  </section>
+
+  <div id="atencao"></div>
+
+  <div class="barra-lista">
+    <h2 id="lista-t">Todas em aberto</h2>
+    <div class="lote" id="lote" hidden>
+      <span id="lote-n"></span>
+      <button type="button" class="btn btn-forte" id="lote-ok">Saiu no extrato</button>
+      <button type="button" class="btn-texto" id="lote-limpar">Limpar seleção</button>
+    </div>
+  </div>
+  <table class="tabela">
+    <thead><tr><th class="c-sel"><span class="sr">Seleção</span></th><th class="c-venc">Vencimento</th><th>Fornecedor</th><th class="c-valor">Valor</th><th class="c-sit">Situação</th><th class="c-acoes">Ações</th></tr></thead>
+    <tbody id="linhas"></tbody>
+  </table>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-t"></span><button type="button" id="toast-desfazer">Desfazer</button></div>
+
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+<script src="dados.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+let filtro = "abertas";
+let selecionadas = new Set();
+let ultimoDesfazer = null;
+
+document.querySelectorAll("[data-ic]").forEach((el) => { el.innerHTML = ICONE[el.dataset.ic]; });
+
+const nn = (q, um, varios) => `${q} ${q > 1 ? varios : um}`;
+const soma = (g) => g.reduce((s, i) => s + i.valor, 0);
+const FILTROS = [
+  { k: "revisar", nome: "Revisar", det: (g) => {
+      if (!g.length) return "Nada para revisar";
+      const rep = g.filter((i) => i.causa === "duplicada").length;
+      return nn(g.length, "nota sem decisão", "notas sem decisão") + (rep ? `, ${nn(rep, "possível repetida", "possíveis repetidas")}` : "");
+    } },
+  { k: "manual", nome: "Pagar manualmente", det: (g) => g.length ? nn(g.length, "nota a pagar", "notas a pagar") : "Nada a pagar" },
+  { k: "debito", nome: "Conferir débito", det: (g) => g.length ? `${g.length} a conferir no extrato` : "Tudo conferido" },
+  { k: "feito", nome: "Concluídas", det: (g) => {
+      const ok = g.filter((i) => i.situacao !== "descartada"), desc = g.filter((i) => i.situacao === "descartada");
+      if (!g.length) return "Nenhuma ainda";
+      const partes = [];
+      if (ok.length) partes.push(nn(ok.length, "paga ou conferida", "pagas ou conferidas"));
+      if (desc.length) partes.push(`${brl(soma(desc))} descartado`);
+      return partes.join(" · ");
+    } },
+];
+const grupo = (s) => (s === "paga" || s === "debito_ok" || s === "descartada") ? "feito" : s;
+
+function itens() {
+  const est = lerEstado();
+  return NOTAS.map((n) => ({ ...n, ...avaliar(n, est) })).sort((a, b) => a.vence - b.vence || a.fornecedor.localeCompare(b.fornecedor));
+}
+
+function render() {
+  const est = lerEstado();
+  const todos = itens();
+  if (!est.guiaVisto) $("#guia").hidden = false;
+
+  const abertas = todos.filter((i) => grupo(i.situacao) !== "feito");
+  $("#sub").textContent = `${abertas.length} notas em aberto, recebidas em notas@empresa.exemplo. Atualizado hoje às ${hora(new Date().toISOString())}.`;
+
+  // Resumo
+  $("#resumo").innerHTML = FILTROS.map((f) => {
+    const g = todos.filter((i) => grupo(i.situacao) === f.k);
+    // Concluídas soma só o que foi pago ou conferido; descartadas não entram
+    const v = soma(f.k === "feito" ? g.filter((i) => i.situacao !== "descartada") : g);
+    const ic = ICONE[f.k === "feito" ? "paga" : f.k];
+    return `<button type="button" class="st-${f.k}" data-f="${f.k}" aria-pressed="${filtro === f.k}">
+      <span class="r-nome">${ic}${f.nome}</span>
+      <span class="r-valor">${brl(v)}</span>
+      <span class="r-det">${f.det(g)}</span></button>`;
+  }).join("");
+
+  // Régua
+  const min = Math.min(-3, ...todos.map((i) => i.vence)), max = Math.max(...todos.map((i) => i.vence)) + 1;
+  let r = "";
+  for (let d = min; d <= max; d++) {
+    const dt = dia(d), fds = dt.getDay() === 0 || dt.getDay() === 6;
+    const doDia = todos.filter((i) => i.vence === d);
+    r += `<div class="d ${fds ? "fds" : ""} ${d === 0 ? "hoje" : ""}" title="${dt.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}">
+      <div class="pilha">${doDia.map((i) => `<button type="button" class="m st-${i.situacao}" data-ir="${i.id}" aria-label="${i.fornecedor}, ${brl(i.valor)}, ${SITUACAO[i.situacao].rotulo}" title="${i.fornecedor} · ${brl(i.valor)} · ${SITUACAO[i.situacao].rotulo}"></button>`).join("")}</div>
+      <span class="n">${d === 0 ? "hoje" : dt.getDate()}</span></div>`;
+  }
+  $("#regua").innerHTML = r;
+  $("#regua-leg").textContent = `${ddmm(min)} a ${ddmm(max)} · cada marca é uma nota`;
+
+  // Atenção
+  const urg = abertas.filter((i) => (i.situacao === "manual" && i.vence <= 2) || (i.situacao === "debito" && i.vence <= 2) || (i.situacao === "revisar" && i.vence <= 3));
+  $("#atencao").innerHTML = urg.length ? `<section class="atencao" aria-labelledby="atencao-t">
+    <h2 id="atencao-t">${ICONE.atencao}${urg.length} ${urg.length > 1 ? "notas vencidas ou vencendo" : "nota vencida ou vencendo"} até ${ddmm(3)}</h2>
+    <ul>${urg.map((i) => `<li><button type="button" class="st-${i.situacao}" data-ir="${i.id}">
+      <span class="a-prazo">${prazo(i.vence)}</span>
+      <span class="a-forn">${i.fornecedor}</span>
+      <span class="a-valor">${brl(i.valor)}</span>
+      <span class="sit">${ICONE[i.situacao]}${SITUACAO[i.situacao].rotulo}</span></button></li>`).join("")}</ul></section>` : "";
+
+  // Lista
+  const vis = filtro === "abertas" ? abertas : todos.filter((i) => grupo(i.situacao) === filtro);
+  $("#lista-t").textContent = filtro === "abertas" ? "Todas em aberto" : FILTROS.find((f) => f.k === filtro).nome;
+  $("#linhas").innerHTML = vis.length ? vis.map(linha).join("") : `<tr><td class="vazio" colspan="6">Nenhuma nota aqui. ${filtro !== "abertas" ? '<button type="button" class="btn-texto" data-f="abertas">Ver todas em aberto</button>' : ""}</td></tr>`;
+
+  selecionadas = new Set([...selecionadas].filter((id) => vis.some((i) => i.id === id && i.situacao === "debito")));
+  $("#lote").hidden = selecionadas.size < 1;
+  $("#lote-n").textContent = `${selecionadas.size} ${selecionadas.size > 1 ? "débitos selecionados" : "débito selecionado"}`;
+}
+
+function linha(i) {
+  const s = i.situacao, urg = i.vence <= 2 && grupo(s) !== "feito";
+  const sel = s === "debito" ? `<input type="checkbox" data-sel="${i.id}" ${selecionadas.has(i.id) ? "checked" : ""} aria-label="Selecionar ${i.fornecedor}">` : "";
+  const b = (acao, texto, forte) => `<button type="button" class="btn${forte ? " btn-forte" : ""}" data-a="${acao}" data-id="${i.id}">${texto}</button>`;
+  let acoes = "";
+  if (s === "revisar") {
+    if (i.causa === "duplicada") acoes = b("repetida", "É cobrança repetida", true) + b("diferente", "São notas diferentes");
+    else if (i.causa === "valor") acoes = b("confere", "Valor confere", true) + b("contestar", "Contestar");
+    else if (i.causa === "boleto") acoes = b("confere", `Vencimento ${ddmm(i.vence)} confere`, true);
+    else acoes = b("manual", "Pagar manualmente") + b("debito", "É débito automático");
+  }
+  if (s === "manual") acoes = b("paga", "Marcar como paga", true);
+  if (s === "debito") acoes = b("debito_ok", "Saiu no extrato", true) + b("falhou", "Não saiu no extrato");
+  if (grupo(s) === "feito") acoes = `<button type="button" class="btn-texto" data-a="desfazer" data-id="${i.id}">Reabrir</button>`;
+  const motivo = i.padrao ? "" : `<p class="motivo">${i.motivo}</p>`;
+  const hist = i.quando ? `<p class="historico">Decidido por você hoje às ${hora(i.quando)}</p>` : "";
+  return `<tr id="l-${i.id}" class="${s === "descartada" ? "descartada" : ""}">
+    <td class="c-sel">${sel}</td>
+    <td class="c-venc"><b>${ddmm(i.vence)}</b><span class="${urg ? "urg" : ""}">${prazo(i.vence)}</span></td>
+    <td class="c-forn"><b>${i.fornecedor}</b><span title="${i.servico}">NF ${i.nf}${i.contrato ? ` · ${i.contrato}` : ""} · ${i.servico}</span></td>
+    <td class="c-valor">${brl(i.valor)}</td>
+    <td class="c-sit st-${s}"><span class="sit">${ICONE[s]}${SITUACAO[s].rotulo}</span>${motivo}${hist}</td>
+    <td class="c-acoes"><div class="acoes">${acoes}<a class="ver" href="caixa.html#${i.id}" target="caixa">E-mail</a></div></td></tr>`;
+}
+
+function agir(acao, id) {
+  const n = NOTAS.find((x) => x.id === id);
+  const antes = lerEstado().decisoes[id];
+  const msgs = {
+    manual: ["manual", "Você classificou como pagamento manual", "Nota movida para Pagar manualmente"],
+    debito: ["debito", "Você indicou débito automático. Falta conferir no extrato", "Nota movida para Conferir débito"],
+    paga: ["paga", "Paga", "Nota marcada como paga"],
+    debito_ok: ["debito_ok", "Débito conferido no extrato", "Débito conferido"],
+    falhou: ["manual", "O débito não saiu no extrato. Pagar manualmente", `Nota movida para Pagar manualmente. Contrato ${n.contrato} em revisão`],
+    repetida: ["descartada", n.dupDe ? `Cobrança repetida da NF ${NOTAS.find((x) => x.id === n.dupDe).nf}. Não pagar` : "Cobrança repetida. Não pagar", `Cobrança repetida descartada: ${brl(n.valor)} fora dos pagamentos`],
+    diferente: [n.lista, "Você confirmou que não é repetida", `Nota movida para ${SITUACAO[n.lista].rotulo}`],
+    confere: [n.lista, n.tipo === "boleto" ? "Vencimento conferido no anexo" : "Valor conferido por você", `Nota movida para ${SITUACAO[n.lista].rotulo}`],
+    contestar: ["descartada", "Valor contestado com o fornecedor. Não pagar até nova nota", "Nota contestada e tirada dos pagamentos"],
+  };
+  if (acao === "desfazer") { desfazer(id); toast("Nota reaberta", null); render(); return; }
+  const [sit, motivo, aviso] = msgs[acao];
+  decidir(id, sit, motivo, acao === "falhou" ? { contratoRevisao: n.contrato } : {});
+  toast(aviso, () => { const e = lerEstado(); if (antes) e.decisoes[id] = antes; else { if (e.decisoes[id]?.contratoRevisao) e.revisao = e.revisao.filter((c) => c !== n.contrato); delete e.decisoes[id]; } salvarEstado(e); });
+  render();
+  destacar(id);
+}
+
+function destacar(id) { const tr = document.getElementById("l-" + id); if (tr) { tr.classList.add("destaque"); } }
+
+let tt;
+function toast(texto, fn) {
+  $("#toast-t").textContent = texto;
+  ultimoDesfazer = fn;
+  $("#toast-desfazer").hidden = !fn;
+  $("#toast").classList.add("on");
+  clearTimeout(tt); tt = setTimeout(() => $("#toast").classList.remove("on"), 6000);
+}
+
+document.addEventListener("click", (e) => {
+  const f = e.target.closest("[data-f]");
+  if (f) { filtro = filtro === f.dataset.f ? "abertas" : f.dataset.f; render(); return; }
+  const a = e.target.closest("[data-a]");
+  if (a) { agir(a.dataset.a, a.dataset.id); return; }
+  const m = e.target.closest("[data-ir]");
+  if (m) {
+    const it = itens().find((i) => i.id === m.dataset.ir);
+    if (grupo(it.situacao) === "feito") filtro = "feito"; else filtro = "abertas";
+    render();
+    const tr = document.getElementById("l-" + it.id); tr.scrollIntoView({ behavior: "smooth", block: "center" }); destacar(it.id);
+    tr.querySelector("button")?.focus({ preventScroll: true });
+  }
+});
+document.addEventListener("change", (e) => {
+  const c = e.target.closest("[data-sel]");
+  if (!c) return;
+  c.checked ? selecionadas.add(c.dataset.sel) : selecionadas.delete(c.dataset.sel);
+  render();
+});
+$("#lote-ok").onclick = () => {
+  const ids = [...selecionadas];
+  const antes = ids.map((id) => [id, lerEstado().decisoes[id]]);
+  ids.forEach((id) => decidir(id, "debito_ok", "Débito conferido no extrato"));
+  selecionadas.clear();
+  toast(`${ids.length} ${ids.length > 1 ? "débitos conferidos" : "débito conferido"}`, () => { const e = lerEstado(); antes.forEach(([id, d]) => d ? (e.decisoes[id] = d) : delete e.decisoes[id]); salvarEstado(e); });
+  render();
+};
+$("#lote-limpar").onclick = () => { selecionadas.clear(); render(); };
+$("#toast-desfazer").onclick = () => { if (ultimoDesfazer) ultimoDesfazer(); ultimoDesfazer = null; $("#toast").classList.remove("on"); render(); };
+$("#abrir-guia").onclick = () => { $("#guia").hidden = false; $("#guia-extra").hidden = false; $("#mais-guia").hidden = true; $("#guia").scrollIntoView({ behavior: "smooth" }); };
+$("#mais-guia").onclick = () => { $("#guia-extra").hidden = false; $("#mais-guia").hidden = true; };
+$("#fechar-guia").onclick = () => { const e = lerEstado(); e.guiaVisto = true; salvarEstado(e); $("#guia").hidden = true; $("#guia-extra").hidden = true; $("#mais-guia").hidden = false; };
+$("#reiniciar").onclick = () => { reiniciar(); filtro = "abertas"; selecionadas.clear(); render(); window.scrollTo({ top: 0 }); toast("Demonstração recomeçada", null); };
+window.addEventListener("storage", render);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Caixa de notas · simulação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <div class="marca"><span class="marca-ic" data-ic="envelope"></span>notas@empresa.exemplo</div>
+    <span class="selo">Simulação de e-mail</span>
+    <nav class="nav" aria-label="Principal">
+      <a href="index.html" target="painel">Painel</a>
+      <a href="caixa.html" aria-current="page">Caixa de e-mail</a>
+    </nav>
+  </div>
+</header>
+<div class="aviso-proto"><div><strong>Isto imita a caixa de e-mail da equipe.</strong> No sistema real, as pastas são marcadores aplicados no próprio Outlook ou Gmail, e os e-mails ficam onde sempre estiveram.</div></div>
+
+<div class="caixa">
+  <aside>
+    <h2>Marcadores da triagem</h2>
+    <div id="pastas"></div>
+    <p class="explica">Quando você decide uma nota no painel, o e-mail muda de pasta aqui. Deixe as duas abas abertas lado a lado para ver.</p>
+  </aside>
+  <div class="lista-mail" id="lista" aria-label="E-mails"></div>
+  <article class="leitura" id="leitura" aria-live="polite"></article>
+</div>
+
+<script src="dados.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+document.querySelectorAll("[data-ic]").forEach((el) => { el.innerHTML = ICONE[el.dataset.ic]; });
+const PASTAS = [
+  { k: "todas", nome: "Caixa de entrada", ic: ICONE.caixa },
+  { k: "revisar", nome: "Revisar" },
+  { k: "manual", nome: "Pagamento manual" },
+  { k: "debito", nome: "Débito automático" },
+  { k: "feito", nome: "Concluídas" },
+];
+const grupo = (s) => (s === "paga" || s === "debito_ok" || s === "descartada") ? "feito" : s;
+let pasta = "todas";
+let aberto = location.hash.slice(1) || null;
+
+function itens() {
+  const est = lerEstado();
+  return NOTAS.map((n) => ({ ...n, ...avaliar(n, est) })).sort((a, b) => a.chegou === b.chegou ? b.id.localeCompare(a.id) : b.chegou - a.chegou);
+}
+
+function corpo(i) {
+  const venc = i.tipo === "boleto"
+    ? "<p>O vencimento está no boleto anexo.</p>"
+    : `<p>Vencimento: <b>${dia(i.vence).toLocaleDateString("pt-BR")}</b></p>`;
+  const forma = i.lista === "debito"
+    ? "<p>Este valor será debitado na conta cadastrada na data de vencimento. Não é necessário pagar o boleto.</p>"
+    : "<p>O boleto segue anexo. Pagamentos após o vencimento têm multa de 2% e juros de 1% ao mês.</p>";
+  return `<p>Prezados,</p>
+    <p>Segue a nota fiscal de serviço nº ${i.nf}, referente a: ${i.servico[0].toLowerCase() + i.servico.slice(1)}.</p>
+    <p>Valor: <b>${brl(i.valor)}</b></p>${venc}${forma}
+    <p>Qualquer dúvida, estamos à disposição.</p>
+    <p>Atenciosamente,<br>Departamento financeiro<br>${i.fornecedor}</p>`;
+}
+
+function render() {
+  const todos = itens();
+  if (aberto && !todos.some((i) => i.id === aberto)) aberto = null;
+  $("#pastas").innerHTML = PASTAS.map((p) => {
+    const q = p.k === "todas" ? todos.length : todos.filter((i) => grupo(i.situacao) === p.k).length;
+    const ic = p.ic || ICONE[p.k === "feito" ? "paga" : p.k];
+    return `<button type="button" class="pasta st-${p.k}" data-p="${p.k}" aria-current="${pasta === p.k}">${ic}${p.nome}<span class="q">${q}</span></button>`;
+  }).join("");
+
+  const vis = pasta === "todas" ? todos : todos.filter((i) => grupo(i.situacao) === pasta);
+  $("#lista").innerHTML = vis.length ? vis.map((i) => `
+    <button type="button" class="mail" data-m="${i.id}" aria-current="${aberto === i.id}">
+      <div class="l1"><b>${i.fornecedor}</b><span>${i.chegou === 0 ? "hoje" : dia(i.chegou).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span></div>
+      <div class="l2">NF ${i.nf} · ${i.servico}</div>
+      <div class="l3 st-${i.situacao}"><span class="sit">${ICONE[i.situacao]}${SITUACAO[i.situacao].pasta}</span></div>
+    </button>`).join("") : `<p class="vazio" style="padding:40px 16px;color:var(--muted)">Nenhum e-mail nesta pasta.</p>`;
+
+  const i = todos.find((x) => x.id === aberto);
+  $("#leitura").innerHTML = i ? `
+    <h2>NF ${i.nf}: ${i.servico}</h2>
+    <div class="cab"><span>De: <b>${i.fornecedor}</b> &lt;${remetente(i)}&gt;</span><span>Para: notas@empresa.exemplo</span><span>Recebido em ${dia(i.chegou).toLocaleDateString("pt-BR")}</span></div>
+    <div class="corpo">${corpo(i)}
+      <span class="anexo">${i.tipo === "boleto" ? ICONE.imagem : ICONE.pdf}${i.tipo === "boleto" ? "boleto_digitalizado.jpg" : `NF_${i.nf}.pdf`} · anexo fictício</span>
+    </div>
+    <div class="no-painel st-${i.situacao}"><p>No painel: <span class="sit">${ICONE[i.situacao]}${SITUACAO[i.situacao].rotulo}</span><br><span style="color:var(--muted);font-size:13px">${i.motivo}</span></p><a class="btn" href="index.html" target="painel">Decidir no painel</a></div>`
+    : `<p style="color:var(--muted);margin-top:40px">Selecione um e-mail para ler.</p>`;
+}
+
+document.addEventListener("click", (e) => {
+  const p = e.target.closest("[data-p]");
+  if (p) { pasta = p.dataset.p; render(); return; }
+  const m = e.target.closest("[data-m]");
+  if (m) { aberto = m.dataset.m; history.replaceState(null, "", "#" + aberto); render(); }
+});
+window.addEventListener("hashchange", () => { aberto = location.hash.slice(1) || null; pasta = "todas"; render(); });
+window.addEventListener("storage", render);
+if (!aberto) aberto = itens()[0].id;
+render();
+</script>
+</body>
+</html>
